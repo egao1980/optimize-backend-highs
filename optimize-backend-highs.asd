@@ -22,7 +22,15 @@
   :serial t
   :pathname "tests"
   :components ((:file "package")
-               (:file "smoke"))
+               (:file "problems")
+               (:file "reconstruction")
+               (:file "backend")
+               (:file "answers")
+               (:file "generated")
+               (:file "integral")
+               (:file "budget")
+               (:file "run"))
   :perform (test-op (o c)
-                    (unless (symbol-call :rove :run c)
+                    (unless (symbol-call :optimize-backend-highs/tests
+                                         :run-with-highs)
                       (error "tests failed for ~A" (component-name c)))))
