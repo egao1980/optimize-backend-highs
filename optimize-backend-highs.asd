@@ -7,7 +7,13 @@
                (:version "cl-stack-highs" "1.16.1.0"))
   :serial t
   :pathname "src"
-  :components ((:file "package"))
+  :components ((:file "package")
+               (:file "rational")
+               (:file "backend")
+               (:file "model")
+               (:file "highs")
+               (:file "answer")
+               (:file "solve"))
   :in-order-to ((test-op (test-op "optimize-backend-highs/tests"))))
 
 (defsystem "optimize-backend-highs/tests"
