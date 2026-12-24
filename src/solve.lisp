@@ -11,9 +11,34 @@
   (:documentation "HiGHS ended in a status that is not an answer, or gave an answer without
 the numbers of its certificate, and the further runs did not resolve it."))
 
+(define-condition highs-cost-range (optimize-error)
+  ((variable :initarg :variable :reader highs-cost-range-variable)
+   (cost :initarg :cost :reader highs-cost-range-cost)
+   (largest :initarg :largest :reader highs-cost-range-largest))
+  (:report (lambda (condition stream)
+             (format stream "HiGHS cannot decide the problem: the objective coefficient ~A of ~S is beyond what it resolves next to ~A, the largest. It takes a cost below 1/10000000~:[ of the largest~;~] for zero."
+                     (highs-cost-range-cost condition)
+                     (highs-cost-range-variable condition)
+                     (highs-cost-range-largest condition)
+                     (<= 1/10000 (highs-cost-range-largest condition) 1000000))))
+  (:documentation "The objective has a non-zero coefficient that HiGHS, computing in
+doubles with an absolute tolerance, would take for zero: its optimum would be
+that of another objective. Signalled before HiGHS is run."))
+
 (defun usable-ray (ray)
   "RAY when it has a non-zero entry, else NIL: a ray of zeros proves nothing."
   (and ray (notevery #'zerop ray) ray))
+
+(defun check-cost-range (backend lp)
+  "Signal HIGHS-COST-RANGE when LP has a cost HiGHS cannot see. The statistics
+of BACKEND are then those of a solve that did not run HiGHS."
+  (let ((column (cost-below-resolution lp)))
+    (when column
+      (setf (slot-value backend 'statistics) (list :iterations 0 :status :notset))
+      (error 'highs-cost-range
+             :variable (svref (lp-names lp) column)
+             :cost (svref (lp-costs lp) column)
+             :largest (largest-magnitude (lp-costs lp))))))
 
 (defun attempt (backend lp allowance)
   "Solve LP from the model with at most ALLOWANCE simplex iterations over all
@@ -66,12 +91,12 @@ resolve is the error HIGHS-UNDECIDED."
                ;; and the ray. A model without rows gets the spanning row,
                ;; else HiGHS would not run its simplex at all
                (multiple-value-bind (status values row-duals ray)
-                   (run (lp-costs lp) 4 t)
+                   (run (lp-highs-costs lp) 4 t)
                  (if (and (eq status :unbounded) ray)
                      (answer values row-duals ray)
                      (undecided status)))))
       (multiple-value-bind (status values row-duals ray)
-          (run (lp-costs lp) nil)
+          (run (lp-highs-costs lp) nil)
         (case status
           (:optimal (answer values row-duals ray))
           (:infeasible (if ray (answer values row-duals ray) (dual-run)))
@@ -92,6 +117,9 @@ resolve is the error HIGHS-UNDECIDED."
          (tolerance (highs-backend-tolerance backend))
          ;; the budget, plus every number given to STORE-VALUE
          (allowance budget))
+    ;; an answer without HiGHS does not depend on the objective
+    (unless early
+      (check-cost-range backend lp))
     (loop
       (multiple-value-bind (answered status iterations values row-duals ray)
           (cond ((eql allowance 0) (values nil :notset 0))

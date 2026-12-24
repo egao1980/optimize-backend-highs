@@ -3,7 +3,7 @@
   :description "optimize-protocol backend on the HiGHS solver (native, linear problems)"
   :author "Nikolai Matiushev"
   :license "MIT"
-  :depends-on ((:version "optimize-protocol" "0.1.0")
+  :depends-on ((:version "optimize-protocol" "0.2.0")
                (:version "cl-stack-highs" "1.16.1.0"))
   :serial t
   :pathname "src"
@@ -32,6 +32,7 @@
                (:file "reconstruction")
                (:file "backend")
                (:file "answers")
+               (:file "scaling")
                (:file "generated")
                (:file "integral")
                (:file "budget")
